@@ -52,27 +52,6 @@ value: float = gacha.pull(destiny=42)
 - 返り値は `0.0 <= x <= 1.0` の `float`
 - 同じ `destiny` でも毎回異なる値が返る（OS エントロピーが混ぜられているため）
 
-### ゲームでの利用例
-
-```python
-from pure_gacha import Gacha
-
-gacha = Gacha()
-
-def draw_rarity(user_id: int) -> str:
-    roll = gacha.pull(destiny=user_id)
-    if roll < 0.01:
-        return "SSR"    # 1%
-    elif roll < 0.10:
-        return "SR"     # 9%
-    elif roll < 0.40:
-        return "R"      # 30%
-    else:
-        return "N"      # 60%
-```
-
-> 排出率の閾値を決めるのは**実装者の責任**です。ライブラリは一様な `float` を返すだけで、レアリティの分布には関与しません。
-
 ### 値の性質
 
 | 性質 | 内容 |
@@ -131,13 +110,16 @@ destiny: int（実装者が渡す整数 1 つ）
 pure-gacha/
 ├── AGENTS.md              # 実装ガイド（= CLAUDE.md のシンボリックリンク元）
 ├── README.md              # このファイル
+├── LICENSE-MIT / LICENSE-APACHE
+├── pyproject.toml         # maturin プロジェクト定義（PyPI パッケージ）
+├── Cargo.toml             # Rust workspace 定義
 ├── Docker/
 │   └── Dockerfile         # Rust + Python + maturin の開発イメージ
 ├── docker-compose.yml     # dev サービス定義（キャッシュボリューム込み）
 ├── prototype/
 │   └── prototype_v1.py    # Python リファレンス実装
 ├── gacha-core/            # Rust クレート本体
-└── gacha-py/              # PyO3 バインディング（maturin プロジェクト）
+└── gacha-py/              # PyO3 バインディング crate（cdylib）
 ```
 
 ## 開発環境セットアップ
@@ -178,7 +160,7 @@ docker compose run --rm dev python3 prototype/prototype_v1.py
 
 ```bash
 docker compose run --rm dev cargo test
-docker compose run --rm dev bash -lc 'cd gacha-py && maturin develop && pytest'
+docker compose run --rm dev bash -lc 'maturin develop && pytest'
 ```
 
 ## 実装上の制約（厳守）

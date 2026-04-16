@@ -1,0 +1,45 @@
+[build-system]
+requires = ["maturin>=1.5,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "pure-gacha"
+version = "0.1.0"
+description = "純粋な偶然を与えるガチャアルゴリズム — Rust + PyO3 実装"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT OR Apache-2.0" }
+authors = [{ name = "Gachal29" }]
+keywords = ["gacha", "random", "probability", "rust", "pyo3"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Rust",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+[project.urls]
+Homepage = "https://github.com/Gachal29/pure-gacha"
+Repository = "https://github.com/Gachal29/pure-gacha"
+Issues = "https://github.com/Gachal29/pure-gacha/issues"
+
+[tool.maturin]
+module-name = "pure_gacha"
+manifest-path = "gacha-py/Cargo.toml"
+features = ["pyo3/extension-module", "pyo3/abi3-py39"]
+# sdist の tarball root に LICENSE を確実に含める（maturin は PKG-INFO に License-File を書くが、
+# Cargo 由来の sdist 生成は workspace-root のファイルを自動で拾わないため明示的に指定する）
+include = [
+    { path = "LICENSE-MIT", format = "sdist" },
+    { path = "LICENSE-APACHE", format = "sdist" },
+]

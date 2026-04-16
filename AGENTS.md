@@ -141,22 +141,27 @@ destiny_value = u32_from_be(digest[0:4]) / 0xFFFFFFFF * 100.0
 ## Rustクレート構成
 
 ```
-gacha-core/           ← Rust クレート（ライブラリ本体）
-├── Cargo.toml
-├── src/
-│   ├── lib.rs        ← pub use + PyO3 モジュール定義
-│   ├── pipeline.rs   ← stage1〜stage4 の実装
-│   ├── operators.rs  ← BINARY_OPS・UNARY_OPS の実装
-│   └── tree.rs       ← 二分木の構築・実行ロジック
-└── tests/
-    └── integration.rs
-
-gacha-py/             ← PyO3 バインディング（maturin プロジェクト）
-├── Cargo.toml
-├── pyproject.toml
-└── src/
-    └── lib.rs        ← #[pyclass] / #[pymethods] / #[pymodule]
+pure-gacha/
+├── Cargo.toml               ← workspace 定義
+├── pyproject.toml           ← maturin プロジェクト（PyPI パッケージ定義）
+├── LICENSE-MIT / LICENSE-APACHE
+├── README.md
+├── gacha-core/              ← Rust クレート（ライブラリ本体）
+│   ├── Cargo.toml
+│   ├── src/
+│   │   ├── lib.rs           ← pub use + 公開 API
+│   │   ├── pipeline.rs      ← stage1〜stage4 の実装
+│   │   ├── operators.rs     ← BINARY_OPS・UNARY_OPS の実装
+│   │   └── tree.rs          ← 二分木の構築・実行ロジック
+│   └── tests/
+│       └── integration.rs
+└── gacha-py/                ← PyO3 バインディング crate（cdylib）
+    ├── Cargo.toml
+    └── src/
+        └── lib.rs           ← #[pyclass] / #[pymethods] / #[pymodule]
 ```
+
+> `pyproject.toml` は **workspace root に置く**。これにより sdist の tarball root と pyproject ディレクトリが一致し、`LICENSE-*` / `README.md` が PyPI の検証を通る正しいパスで配置される。
 
 ---
 
@@ -166,23 +171,26 @@ gacha-py/             ← PyO3 バインディング（maturin プロジェク�
 # gacha-py/Cargo.toml
 [dependencies]
 gacha-core = { path = "../gacha-core" }
-pyo3 = { version = "0.21", features = ["extension-module"] }
+pyo3 = { version = "0.21", features = ["extension-module", "abi3-py39"] }
 
 [lib]
+name = "pure_gacha"
 crate-type = ["cdylib"]
 ```
 
 ```toml
-# gacha-py/pyproject.toml
+# pyproject.toml（workspace root）
 [build-system]
 requires = ["maturin>=1.5,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "pure-gacha"   # PyPI 配布名（ハイフン）
+name = "pure-gacha"              # PyPI 配布名（ハイフン）
 
 [tool.maturin]
-module-name = "pure_gacha"   # Python インポート名（アンダースコア）
+module-name = "pure_gacha"       # Python インポート名（アンダースコア）
+manifest-path = "gacha-py/Cargo.toml"  # ビルド対象の crate を workspace 内で指定
+features = ["pyo3/extension-module", "pyo3/abi3-py39"]
 ```
 
 Pythonから見えるAPIは必ずシンプルに保つ：
