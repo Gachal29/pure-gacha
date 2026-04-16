@@ -1,0 +1,22 @@
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Docker/Dockerfile
+    image: pure-gacha-dev
+    container_name: pure-gacha-dev
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      # ビルド成果物をホストと分離し、リビルドを高速化する
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-git:/usr/local/cargo/git
+      - target-cache:/workspace/target
+    tty: true
+    stdin_open: true
+    command: /bin/bash
+
+volumes:
+  cargo-registry:
+  cargo-git:
+  target-cache:

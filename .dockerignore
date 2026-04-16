@@ -1,0 +1,7 @@
+.git
+.gitignore
+.mypy_cache
+**/target
+**/__pycache__
+*.pyc
+.venv
