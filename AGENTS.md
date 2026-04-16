@@ -29,10 +29,10 @@ Rust実装は、このファイルの動作を忠実に移植することがゴ�
 ## アーキテクチャ — 4段階パイプライン
 
 ```
-inputs: Vec<i64>（実装者が渡す1つ以上の整数）
+destiny: i64（実装者が渡す整数 1 つ）
     │
     ▼
-【Stage 1】SHA256(inputs_str + os_entropy_8bytes) → [u8; 32]
+【Stage 1】SHA256(destiny_str + os_entropy_8bytes) → [u8; 32]
     │
     ▼
 【Stage 2】自己参照的バイト分配
@@ -45,8 +45,8 @@ inputs: Vec<i64>（実装者が渡す1つ以上の整数）
          byte % 2 == 0 → 二項演算子（25種）
          byte % 2 == 1 → 単項演算子（25種）
     ② param_bytes  → 定数（0.0〜100.0スケール）
-    ③ map_bytes    → 各葉がどの入力値か・定数か
-    入力の対応付けは struct_bytes の異なるオフセットとSHA256で決まる
+    ③ map_bytes    → 各葉が destiny 由来の値か、定数か
+    destiny と struct_bytes[0..4] を SHA256 に掛けた結果が葉の値になる
     │
     ▼
 【Stage 4】SHA256(raw_str + h[0..8]) → u32 / u32::MAX → f64 (0.0〜1.0)
@@ -62,14 +62,14 @@ b = a + (meta >> 4) % max(remaining, 1) + 1
 return h[0:a], h[a:b], h[b:30]
 ```
 
-### Stage 3 の入力マッピング（独自性の核心）
+### Stage 3 の destiny マッピング（独自性の核心）
 
 ```python
-for i, val in enumerate(inputs):
-    offset = (i * 4) % len(struct_bytes)
-    key = str(val).encode() + bytes(struct_bytes[offset:offset+4])
-    digest = sha256(key)
-    input_values[i] = u32_from_be(digest[0:4]) / 0xFFFFFFFF * 100.0
+# destiny をハッシュに掛ける際、struct_bytes の先頭 4 バイトを結合キーに使う。
+# ハッシュ構造そのものが destiny 値の解釈を変える。
+key = str(destiny).encode() + bytes(struct_bytes[0:4])
+digest = sha256(key)
+destiny_value = u32_from_be(digest[0:4]) / 0xFFFFFFFF * 100.0
 ```
 
 ---
@@ -179,17 +179,26 @@ requires = ["maturin>=1.5,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "gacha"
+name = "pure-gacha"   # PyPI 配布名（ハイフン）
+
+[tool.maturin]
+module-name = "pure_gacha"   # Python インポート名（アンダースコア）
 ```
 
 Pythonから見えるAPIは必ずシンプルに保つ：
 
 ```python
-from gacha import GachaAlgorithm
+from pure_gacha import Gacha
 
-result: float = GachaAlgorithm(42).pull()
-result: float = GachaAlgorithm(user_id, weather, temperature).pull()
+gacha = Gacha()
+result: float = gacha.pull(destiny=42)
 ```
+
+**API 契約：**
+- `Gacha()` はコンストラクタ引数を取らない
+- `pull(destiny: int) -> float` に単一の整数 `destiny` を渡す
+- 返り値は `0.0 <= x <= 1.0`
+- 複数の「運命変数」を受け取る機能は**提供しない**
 
 ---
 
@@ -197,21 +206,25 @@ result: float = GachaAlgorithm(user_id, weather, temperature).pull()
 
 1. **`os.urandom(8)` 相当を必ず使うこと**
    Stage 1 でシステムエントロピーを注入する。`OsRng` を使用。
-   同じ入力でも毎回異なる結果が出る可能性がなければ設計違反。
+   同じ `destiny` でも毎回異なる結果が出る可能性がなければ設計違反。
 
 2. **非有限値（NaN・Inf）は必ず default_val にフォールバック**
-   `f64::is_finite()` でチェックし、非有限なら `input_values[0]`（または `50.0`）に置換。
+   `f64::is_finite()` でチェックし、非有限なら `destiny_value`（`destiny` を
+   ハッシュした値）に置換。
 
 3. **演算子の順番・インデックスを変えない**
    `(byte >> 1) % 25` のインデックスと演算子の対応は固定。
    変えると乱数の性質が変わる。
 
-4. **入力マッピングのロジックを変えない**
-   `offset = (i * 4) % struct_bytes.len()` の計算方法を変えないこと。
-   これが独自性の核心部分。
+4. **destiny マッピングのロジックを変えない**
+   `destiny` を `struct_bytes[0..4]` と連結して SHA256 に掛ける部分が
+   独自性の核心。この計算方法を変えないこと。
 
 5. **演算子をユーザーに選ばせない**
    全50個は内部に固定。外部から演算子を注入・変更する機能を追加しない。
+
+6. **公開 API を拡張しない**
+   `Gacha()` と `pull(destiny)` 以外の API を安易に増やさない。シンプルさを保つ。
 
 ---
 
@@ -229,9 +242,9 @@ Pythonプロトタイプの検証済み基準：バケットあたり **86〜123
 
 ### Invariantテスト
 
-- `pull()` の返り値が常に `0.0 <= x <= 1.0` の範囲内であること
-- `GachaAlgorithm::new(vec![])` がエラーになること
-- 入力の順番が異なれば結果の分布が異なること（`(42, 5)` vs `(5, 42)`）
+- `pull(destiny)` の返り値が常に `0.0 <= x <= 1.0` の範囲内であること
+- 同じ `destiny` でも OS エントロピーによって異なる値が得られ得ること
+- 異なる `destiny` を与えたとき分布が偏らないこと
 
 ### Pythonとの数値一致は不要
 
@@ -241,15 +254,9 @@ Stage 1 で `os.urandom()` を使っているため、PythonとRustで完全に�
 
 ## エラーハンドリング
 
-```rust
-#[derive(Debug, thiserror::Error)]
-pub enum GachaError {
-    #[error("最低1つの入力が必要です")]
-    EmptyInputs,
-}
-```
-
-PyO3 経由では `PyValueError` にマッピングすること。
+`destiny: i64` は常に有効な値なので、`Gacha::pull` はエラーを返さない。
+将来エラー条件を追加する場合は `Result<f64, GachaError>` に戻り値を変更し、
+PyO3 経由では `PyValueError` 等にマッピングする。
 
 ---
 
@@ -260,7 +267,6 @@ PyO3 経由では `PyValueError` にマッピングすること。
 [dependencies]
 sha2 = "0.10"        # SHA256
 rand = "0.8"         # OsRng
-thiserror = "1"      # エラー型
 ```
 
 PyO3側：

@@ -1,0 +1,15 @@
+[package]
+name = "gacha-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Python bindings for pure-gacha (PyO3 / maturin)"
+
+[lib]
+name = "pure_gacha"
+crate-type = ["cdylib"]
+
+[dependencies]
+gacha-core = { path = "../gacha-core" }
+pyo3 = { version = "0.21", features = ["extension-module"] }
